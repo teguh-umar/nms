@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. In this suite the executor is OpenCode via `HANDOFF-opencode.md` (hub §4 rule 10).
 
-**Goal:** Turn the opmanager 1.3.2 code into plugin `nms` with connections and a driver layer, OpManager as its first driver, migration from opmanager, and full 1.3.2 parity for the PGN OpManager connection.
+**Goal:** Turn the opmanager 1.3.2 code into plugin `nms` with connections and a driver layer, OpManager as its first driver, migration from opmanager, and full 1.3.2 parity for the ORG OpManager connection.
 
 **Architecture:** The 1.3.2 tree is renamed to `nms`. A `connections` table holds one row per NMS instance. Every store, cron pass, webhook and setting is keyed by `connections_id`. Brand code sits behind `Driver\Driver`; the existing `src/OpManager/*` classes become `Driver\OpManager\*`. A one-shot, idempotent `Migration\FromOpmanager` copies opmanager's data into one disabled OpManager connection.
 
@@ -19,7 +19,7 @@
 ## Global Constraints
 
 - Key/dir `nms`; PSR-4 `GlpiPlugin\Nms\` → `src/`; tables `glpi_plugin_nms_*`; rights `plugin_nms_*`; config context `plugin:nms`; display name `NMS Integration`.
-- Search option IDs **8380–8389** only. AssetTab order **65**, Menu order **65**, PGN Suite config tab order **75**.
+- Search option IDs **8380–8389** only. AssetTab order **65**, Menu order **65**, ICT Tools config tab order **75**.
 - Version `1.0.0-rc1` for the first build of this plan. CHANGELOG in Keep a Changelog format from the first rc (hub rule 8).
 - ext-curl only; never add Guzzle or any composer runtime dependency.
 - Secrets (API keys, webhook tokens) are stored with `GLPIKey` and listed in `secured_fields`. They never appear in output, logs, exceptions or fixtures.

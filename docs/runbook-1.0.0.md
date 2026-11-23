@@ -9,12 +9,12 @@ status: active
 Spec: `docs/superpowers/specs/2026-11-05-nms-integration-design.md` §5.11 and §6.
 Release 1.0.0 drives **OpManager only**. PRTG, Zabbix, LibreNMS and SolarWinds come in later releases.
 
-Paths below assume GLPI in `/data/www/glpi`, run as `nginx`. `<glpi>` is the GLPI base URL.
+Paths below assume GLPI in `/var/www/glpi`, run as `nginx`. `<glpi>` is the GLPI base URL.
 
 ## 1. Install next to opmanager (opmanager keeps running)
 
 ```bash
-cd /data/www/glpi/plugins && sudo rm -rf /data/www/glpi/plugins/nms && sudo -u nginx unzip -q /tmp/nmsv1.0.0.zip && sudo -u nginx php /data/www/glpi/bin/console glpi:plugin:install nms --force && sudo -u nginx php /data/www/glpi/bin/console glpi:plugin:activate nms && sudo -u nginx php /data/www/glpi/bin/console glpi:cache:clear && sudo systemctl reload php-fpm && sudo -u nginx php /data/www/glpi/plugins/nms/tools/selfcheck.php
+cd /var/www/glpi/plugins && sudo rm -rf /var/www/glpi/plugins/nms && sudo -u nginx unzip -q /tmp/nmsv1.0.0.zip && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:install nms --force && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:activate nms && sudo -u nginx php /var/www/glpi/bin/console glpi:cache:clear && sudo systemctl reload php-fpm && sudo -u nginx php /var/www/glpi/plugins/nms/tools/selfcheck.php
 ```
 
 - The zip unpacks into `plugins/nms`. Never put a backup folder inside `plugins/`: GLPI would read it as another plugin.
@@ -31,7 +31,7 @@ cd /data/www/glpi/plugins && sudo rm -rf /data/www/glpi/plugins/nms && sudo -u n
 Run the copy again from the CLI. It is idempotent: the second run must report 0 everywhere.
 
 ```bash
-sudo -u nginx php /data/www/glpi/plugins/nms/tools/migrate_from_opmanager.php
+sudo -u nginx php /var/www/glpi/plugins/nms/tools/migrate_from_opmanager.php
 ```
 
 - [ ] The run prints `NMS migration: connection id <n>`, then one line per table, `rights_copied`, and `done`. Every number is 0 (nothing new since install). Any other number means opmanager wrote rows since install; run it again: it must drop to 0.
@@ -59,7 +59,7 @@ WHERE a.plugin_nms_devices_id > 0 AND d.id IS NULL;
 
 ## 3. Check the migrated connection
 
-Setup > **ICT Tools** > **NMS Integration** > **Manage connections** > **OpManager (migrated)**. From rc6 the suite settings have their own Setup entry, named ICT Tools unless renamed. If an older suite plugin loads first, they are still a tab: Setup > General > ICT Tools (or PGN Suite) > NMS Integration.
+Setup > **ICT Tools** > **NMS Integration** > **Manage connections** > **OpManager (migrated)**. From rc6 the suite settings have their own Setup entry, named ICT Tools unless renamed. If an older suite plugin loads first, they are still a tab: Setup > General > ICT Tools (or ICT Tools) > NMS Integration.
 
 - [ ] **Connection** tab: URL is the OpManager URL. API key shows "Stored - leave blank to keep". **Active** is not ticked. Tickets and Write-back are ticked. The entity is the lowest common entity of the assets OpManager is linked to.
 - [ ] **Webhook** tab: the token shows "stored token". The URL shown is `<glpi>/plugins/nms/front/webhook.php`.
@@ -77,7 +77,7 @@ Setup > **ICT Tools** > **NMS Integration** > **Manage connections** > **OpManag
 a. **Deactivate opmanager** (its tables and settings stay; it can be activated again):
 
 ```bash
-sudo -u nginx php /data/www/glpi/bin/console glpi:plugin:deactivate opmanager && sudo -u nginx php /data/www/glpi/bin/console glpi:cache:clear
+sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:deactivate opmanager && sudo -u nginx php /var/www/glpi/bin/console glpi:cache:clear
 ```
 
 Then log out and log in again, so the sidebar drops opmanager's entries. Deactivating, not only stopping its crons: opmanager's ticket hooks send notes, acknowledges and clears to OpManager on every followup and solve. While both plugins are active and the nms connection is enabled, each note would be sent twice.
@@ -92,7 +92,7 @@ d. **Enable the connection**: Manage connections > OpManager (migrated) > tick *
 e. Run the syncs once by hand:
 
 ```bash
-sudo -u nginx php /data/www/glpi/front/cron.php --force DeviceSync && sudo -u nginx php /data/www/glpi/front/cron.php --force AlarmSync
+sudo -u nginx php /var/www/glpi/front/cron.php --force DeviceSync && sudo -u nginx php /var/www/glpi/front/cron.php --force AlarmSync
 ```
 
 ## 6. Checks after cutover

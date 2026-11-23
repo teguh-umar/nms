@@ -3,7 +3,7 @@
 /**
  * CLI one-shot migration from opmanager into nms.
  * On the VM:
- *   sudo -u nginx php /data/www/glpi/plugins/nms/tools/migrate_from_opmanager.php
+ *   sudo -u nginx php /var/www/glpi/plugins/nms/tools/migrate_from_opmanager.php
  */
 
 global $DB, $CFG_GLPI;

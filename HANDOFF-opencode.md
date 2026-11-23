@@ -74,7 +74,7 @@ Stop after R4 and report as in §4.
 
 ## 1. Where everything is
 
-- **Plugin repo:** `PGN GLPI Suite/plugins/NMS Integration/`.
+- **Plugin repo:** `GLPI plugin suite/plugins/NMS Integration/`.
   - Branch **`main-nms`**. Its base is the commit that adds this handoff, on top of `9f217b2` (the opmanager 1.3.2 tree,
     history restarted).
   - Do not commit to, check out, merge or delete `main` or `nms-spec`. They hold the old unscrubbed history and stay
@@ -95,7 +95,7 @@ Stop after R4 and report as in §4.
 
 - **Version:** the tree is opmanager 1.3.2 unchanged (`setup.php` still says opmanager). Task 1 renames it.
 - **Test command** (local PHP has no php.ini):
-  `php -d extension_dir="C:/Users/teguh.umar/Downloads/php/ext" -d extension=openssl -d extension=curl -d extension=mbstring tests/run_all.php`
+  `php -d extension_dir="C:/Users/<user>/Downloads/php/ext" -d extension=openssl -d extension=curl -d extension=mbstring tests/run_all.php`
   The last line must be `SUITES OK`. It is green at the base.
 - **Test files load classes by hand.** A new test must `require` every class and interface it uses, in dependency order.
   A missing require is a fatal, not a FAIL line. When a task moves or renames a class (Task 1, Task 3), update every

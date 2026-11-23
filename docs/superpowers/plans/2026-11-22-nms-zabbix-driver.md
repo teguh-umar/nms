@@ -18,7 +18,7 @@
 - Suite rule 11 (WAF): ids and short keys in GET parameters; secrets only by POST, never rendered back, never in logs, exceptions or redirects.
 - Fixtures: synthetic names only, IPs from RFC 5737 (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`).
 - MySQL-strict lessons: no DEFAULT on TEXT; no `''` into TIMESTAMP.
-- Tests: `php -d extension_dir="C:/Users/teguh.umar/Downloads/php/ext" -d extension=openssl -d extension=curl -d extension=mbstring tests/run_all.php`, last line `SUITES OK`. Test files are named `*_test.php`.
+- Tests: `php -d extension_dir="C:/Users/<user>/Downloads/php/ext" -d extension=openssl -d extension=curl -d extension=mbstring tests/run_all.php`, last line `SUITES OK`. Test files are named `*_test.php`.
 - **Machine hold:** before running the suite, a build or anything on staging 2, check that the orchestrator has no hold in force; tell the orchestrator before any staging 2 write.
 - Commit per task, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never commit the user's `[x]` ticks in `docs/runbook-1.0.0.md`. No push.
 
@@ -178,8 +178,8 @@
 
 - [ ] **Step 1: Write the failing test:**
   - `Report::build()` with devices from connections 1 and 2 → `kpi['by_connection'] === [1 => n1, 2 => n2]`.
-  - Column header lists contain "Connection" for not_in_glpi/ambiguous/name_differs/stale and "Expected from" for not_monitored; a cell shows `OpManager PGN · opmanager`; CSV rows carry the same plain text.
-  - `expectedFrom(82, [1 => [… scope null], 2 => [… scope [81, 82]]])` = `'OpManager PGN, Zabbix X'`; `expectedFrom(5, [2 => [… scope [81]]])` = `'none'`.
+  - Column header lists contain "Connection" for not_in_glpi/ambiguous/name_differs/stale and "Expected from" for not_monitored; a cell shows `OpManager ORG · opmanager`; CSV rows carry the same plain text.
+  - `expectedFrom(82, [1 => [… scope null], 2 => [… scope [81, 82]]])` = `'OpManager ORG, Zabbix X'`; `expectedFrom(5, [2 => [… scope [81]]])` = `'none'`.
   - Overlap (Review Focus): an asset in entity 82 with OpManager root + Zabbix [81, 82] → counted once under "All connections".
   - Equivalence: only OpManager active, `connection` = 0 → `Report::build()` output for `kpi` and `lists` equals the 1.0.0 call's output on the same fixture rows (the added fields excluded).
   - `front/coverage.php` source pins: `(int) ($_GET['connection'] ?? 0)`; an id not among the active connections falls back to 0; the picked connection's settings drive `coverageStatesOf([$conn])`, `productionAddressingsOf([$conn])` and `assets(..., EntityScope::forConnection($conn))`; export links keep `connection` (via `$state`).
@@ -203,5 +203,5 @@
 - [ ] **Step 1: Write the failing test** `tests/mock_zabbix_test.php`: devices and problems from the mock equal the parser outputs on the same fixtures; a call without auth is refused.
 - [ ] **Step 2: Run** — FAIL.
 - [ ] **Step 3: Implement** the mock, the runbook, CHANGELOG (`## 1.1.0-rc1 (nms)`: Zabbix driver with the exact versions tested, Coverage per connection, entity-scoped matching, neutral labels, new-connection defaults; deferred: serial/MAC/FQDN matching, webhook, entity isolation), version, usage line.
-- [ ] **Step 4: Run** full suite — `SUITES OK`; then `git tag v1.1.0-rc1`, `git archive --format=zip --prefix=nms/ -o nmsv1.1.0-rc1.zip v1.1.0-rc1`, `python tools/release_check.py nmsv1.1.0-rc1.zip --install C:/Users/teguh.umar/Downloads/glpi/plugins` → `RELEASE OK` (the zip must not contain `tests/`), `graphify update .`.
+- [ ] **Step 4: Run** full suite — `SUITES OK`; then `git tag v1.1.0-rc1`, `git archive --format=zip --prefix=nms/ -o nmsv1.1.0-rc1.zip v1.1.0-rc1`, `python tools/release_check.py nmsv1.1.0-rc1.zip --install C:/Users/<user>/Downloads/glpi/plugins` → `RELEASE OK` (the zip must not contain `tests/`), `graphify update .`.
 - [ ] **Step 5: Commit** (before the tag) `release: 1.1.0-rc1`; report tag, zip sha256, file count, shared-lib hashes and the endpoint list to the orchestrator. Staging 2 test only after the orchestrator's go (backup, marks, tagged seed `nmsrc11test`, mock connection, cleanup, CHECKSUM-all-tables restore check).

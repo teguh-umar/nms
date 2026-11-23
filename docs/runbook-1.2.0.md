@@ -8,14 +8,14 @@ status: active
 
 Release 1.2.0 adds the PRTG driver. It was built from Paessler's documented API with synthetic fixtures for PRTG 26.4, 26.3 and 26.2, and is **not verified against a live PRTG**: the 26.3 and 26.2 build numbers and the timezone of the classic `lastcheck_raw` field (assumed UTC) are unverified. Treat the first sync as a test.
 
-Paths assume GLPI in `/data/www/glpi`, run as `nginx`. `<glpi>` is the GLPI base URL, `<prtg-url>` the PRTG web address of the subsidiary.
+Paths assume GLPI in `/var/www/glpi`, run as `nginx`. `<glpi>` is the GLPI base URL, `<prtg-url>` the PRTG web address of the subsidiary.
 
 ## 1. Upgrade from 1.1.0
 
 Nothing on the VM needs to be set aside.
 
 ```bash
-cd /data/www/glpi/plugins && sudo rm -rf /data/www/glpi/plugins/nms && sudo -u nginx unzip -q /tmp/nmsv1.2.0.zip && sudo -u nginx php /data/www/glpi/bin/console glpi:plugin:install nms --force && sudo -u nginx php /data/www/glpi/bin/console glpi:plugin:activate nms && sudo -u nginx php /data/www/glpi/bin/console glpi:cache:clear && sudo systemctl reload php-fpm && sudo -u nginx php /data/www/glpi/plugins/nms/tools/selfcheck.php
+cd /var/www/glpi/plugins && sudo rm -rf /var/www/glpi/plugins/nms && sudo -u nginx unzip -q /tmp/nmsv1.2.0.zip && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:install nms --force && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:activate nms && sudo -u nginx php /var/www/glpi/bin/console glpi:cache:clear && sudo systemctl reload php-fpm && sudo -u nginx php /var/www/glpi/plugins/nms/tools/selfcheck.php
 ```
 
 - [ ] Selfcheck ends with `ALL PASS`.

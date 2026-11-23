@@ -20,7 +20,7 @@
 - Alarm `entity_key` = sensor objid. This is the outbox write key; a seam test proves it.
 - Fixtures: synthetic names only, RFC 5737 IPs (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).
 - Shared lib unchanged: ConfigTab `46FEAA6C…`, Menu `34F40CBB…`, AssetTab `F8629CCA…`, `front/pgnsuite.settings.php` `4BFF4A4B…`.
-- Tests: `php -d extension_dir="C:/Users/teguh.umar/Downloads/php/ext" -d extension=openssl -d extension=curl -d extension=mbstring tests/run_all.php`; the last line must be `SUITES OK`.
+- Tests: `php -d extension_dir="C:/Users/<user>/Downloads/php/ext" -d extension=openssl -d extension=curl -d extension=mbstring tests/run_all.php`; the last line must be `SUITES OK`.
 - Commits are staged by name; never commit `docs/runbook-1.0.0.md`. The message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No push. No tag until after the whole-branch review.
 - Ask the orchestrator before any staging 2 write. No PRTG install on the laptop.
 
