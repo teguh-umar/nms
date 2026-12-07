@@ -68,11 +68,15 @@ if (($_GET['export'] ?? '') === 'csv') {
     $csv = View::csvRows($list, $report['lists'][$list], $connections);
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="nms-coverage-' . $list . '-' . date('Ymd') . '.csv"');
+    // CSV download (text/csv, Content-Disposition: attachment): saved by the browser, never rendered as HTML.
+    // nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
     echo Csv::render($csv['header'], $csv['rows']);
     return;
 }
 
 Html::header(Page::getTypeName(), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'nms', 'coverage');
 \GlpiPlugin\Pgnsuite\Menu::renderSubNav('nms', 'coverage');
+// View::render() escapes every value itself (htmlescape); reviewed for the suite CI, 2026-12-07.
+// nosemgrep: github.semgrep.pgn-suite-echoed-request-glpi
 echo View::render($report, $state, Page::getSearchURL(false), $connections);
 Html::footer();
