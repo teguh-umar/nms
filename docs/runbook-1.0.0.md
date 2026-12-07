@@ -85,15 +85,11 @@ Then log out and log in again, so the sidebar drops opmanager's entries. Deactiv
 b. **Copy again**, to bring over what opmanager wrote since install: Setup > NMS Integration > **Copy from opmanager again**, or the CLI command of step 2. The message lists only the rows added or changed since install.
    - `dashboard_cards` is the number noted in step 2 (`dashboard_cards_waiting`), and `dashboard_cards_waiting` is now 0: the widgets are switched in place to the same NMS Integration cards, same position, size and colour.
 
-c. **OpManager**: Settings > Notification Profiles > the GLPI webhook profile > Invoke a Webhook: change the URL from `/plugins/opmanager/front/webhook.php` to `/plugins/nms/front/webhook.php`. Leave the header and the token as they are: nms accepts `X-OPM-Token` as well as `X-NMS-Token`, and the token was copied unchanged.
+c. **OpManager**: Settings > Notification Profiles > the GLPI webhook profile > Invoke a Webhook: change the URL from `/plugins/opmanager/front/webhook.php` to `/plugins/nms/front/webhook.php`. Leave the header and the token as they are: nms accepts `X-OPM-Token` as well as `X-NMS-Token`, and the token was copied unchanged. Do not press the profile's test button yet: nms answers HTTP 403 ("unknown or inactive token") until the connection is active. Test it after step d; `files/_log/nms.log` then shows `Webhook: HTTP 200 test received`.
 
-d. **Enable the connection**: Manage connections > OpManager (migrated) > tick **Active** > Save. Press **Test connection**: "Connection test OK".
+d. **Enable the connection**: Manage connections > OpManager (migrated) > tick **Active** > Save. Press **Test connection**: "Connection test OK". Behind a web application firewall, nms 1.2.0 and older can get "Web Page Blocked!" on this Save: upgrade to 1.2.1 first (`docs/runbook-1.2.1.md`).
 
-e. Run the syncs once by hand:
-
-```bash
-sudo -u nginx php /var/www/glpi/front/cron.php --force DeviceSync && sudo -u nginx php /var/www/glpi/front/cron.php --force AlarmSync
-```
+e. Run the syncs once by hand: Setup > Automatic actions, the **DeviceSync** row of the NMS Integration plugin > **Execute**, then its **AlarmSync** row > **Execute**. Do not use `front/cron.php --force DeviceSync`: opmanager's automatic actions have the same names, and the command can run opmanager's. The same holds for **HygieneCheck** in step 6.
 
 ## 6. Checks after cutover
 
@@ -105,7 +101,7 @@ sudo -u nginx php /var/www/glpi/front/cron.php --force DeviceSync && sudo -u ngi
 - [ ] **Clear sent**: solve the ticket. The OpManager alarm is cleared.
 - [ ] **Dashboards**: every dashboard that had OpManager widgets shows them in the same place, filled, now from the **NMS Integration** card group. No "card not found" placeholder.
 - [ ] **Lists**: NMS Integration > **NMS devices** and **NMS alarms** show the columns users had chosen for opmanager's lists; saved searches made on opmanager's lists appear (same name) on the nms lists and open with the same filters.
-- [ ] **Hygiene**: run `front/cron.php --force HygieneCheck`. No new hygiene ticket when the open ones are still open: followups are added to the tickets opmanager created.
+- [ ] **Hygiene**: Automatic actions > the NMS Integration **HygieneCheck** row > **Execute**. No new hygiene ticket when the open ones are still open: followups are added to the tickets opmanager created.
 
 ## 7. Request template and observers (lesson 4)
 
