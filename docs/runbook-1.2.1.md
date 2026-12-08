@@ -17,7 +17,7 @@ Paths assume GLPI in `/var/www/glpi`, run as `nginx`.
 Nothing on the VM needs to be set aside. Tables and settings stay as they are.
 
 ```bash
-cd /var/www/glpi/plugins && sudo rm -rf /var/www/glpi/plugins/nms && sudo -u nginx unzip -q /tmp/nmsv1.2.1-rc1.zip && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:install nms --force && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:activate nms && sudo -u nginx php /var/www/glpi/bin/console glpi:cache:clear && sudo systemctl reload php-fpm && sudo -u nginx php /var/www/glpi/plugins/nms/tools/selfcheck.php
+cd /var/www/glpi/plugins && sudo rm -rf /var/www/glpi/plugins/nms && sudo -u nginx unzip -q /tmp/nmsv1.2.1.zip && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:install nms --force && sudo -u nginx php /var/www/glpi/bin/console glpi:plugin:activate nms && sudo -u nginx php /var/www/glpi/bin/console glpi:cache:clear && sudo systemctl reload php-fpm && sudo -u nginx php /var/www/glpi/plugins/nms/tools/selfcheck.php
 ```
 
 - [ ] Selfcheck ends with `ALL PASS`.

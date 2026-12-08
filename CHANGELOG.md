@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (nms)
+
+- Final release of the connection form fix (WAF case 7). Same code as 1.2.1-rc1, which passed on staging (GLPI 11.0.13, fake data): upgrade test from 1.2.0 with a page crawl before and after (no broken page, no new PHP error), and a form test over HTTP. In that test each tab saved unchanged posts no URL and changes nothing, a change on one tab changes only that setting, URL blank keeps it and "Remove" clears it, and Test connection and Generate new token still work. Only the version changes. Staging has no WAF: the per-tab saves behind the production WAF are checked with runbook 1.2.1.
+
 ## 1.2.1-rc1 (nms)
 
 - Fix (WAF case 7): a web application firewall in front of GLPI blocked **Save** on the connection form (Attack ID 20000008), so a connection could not be activated from the form. The form sent every tab at once, with the stored NMS URL, the ticket patterns and the hygiene lists. Now:
