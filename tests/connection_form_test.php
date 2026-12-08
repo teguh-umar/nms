@@ -85,6 +85,7 @@ require OPM_ROOT . '/src/Driver/Driver.php';
 require OPM_ROOT . '/src/Driver/DriverFactory.php';
 require OPM_ROOT . '/src/Driver/Capabilities.php';
 require OPM_ROOT . '/src/Config.php';
+require OPM_ROOT . '/src/Hygiene/Cidr.php';
 require OPM_ROOT . '/src/Connection/ConnectionForm.php';
 
 use GlpiPlugin\Nms\Connection\Connection;
@@ -95,6 +96,7 @@ use GlpiPlugin\Nms\Driver\DriverFactory;
 use GlpiPlugin\Nms\Driver\Capabilities;
 use GlpiPlugin\Nms\RightDefinition;
 use GlpiPlugin\Nms\Connection\Settings;
+use GlpiPlugin\Nms\Config;
 
 /** Driver that reports capabilities per brand. */
 final class FakeDriver implements Driver
@@ -327,7 +329,11 @@ foreach (array_keys(Settings::DEFAULTS) as $key) {
 }
 check('connection form edits every Settings key', $missing === [], implode(', ', $missing));
 check('form posts to its own controller with the id', str_contains($html, 'action="/plugins/nms/front/connection.form.php?id=1"'));
-check('form carries the settings marker', str_contains($html, 'name="_nms_settings"'));
+// WAF case 7 (1.2.1): one form per tab, each with its own Save; no form posts every tab.
+check('no single form carries the old all-tabs marker', !str_contains($html, 'name="_nms_settings"'));
+foreach (['connection', 'matching', 'tickets', 'filter', 'outbound', 'hygiene'] as $t) {
+    check("tab {$t} has its own form and marker", (bool) preg_match('#<form[^>]*>(?:(?!</form>|<form).)*name="_nms_tab" value="' . $t . '"(?:(?!</form>|<form).)*name="update_connection"#s', $html . '</form>'), $t);
+}
 check('webhook token is generated, never typed in', !isset($names['webhook_token']) && isset($names['generate_webhook_token']));
 
 // Saving validates with the 1.3.2 rules and stores per connection.
@@ -378,7 +384,9 @@ $r = $form->handleSave(1, ['url' => 'https://opm.example.test:8061/', 'api_key' 
 check('URL trailing slash trimmed', $store->get(1)->url === 'https://opm.example.test:8061');
 check('new API key stored trimmed and encrypted', $store->get(1)->secret('api_key') === 'abc123' && $store->get(1)->api_key !== 'abc123');
 $r = $form->handleSave(1, ['url' => ''] + $post);
-check('empty URL allowed (not configured yet)', $r['ok'] && $store->get(1)->url === '');
+check('blank URL keeps the stored URL (it is never rendered back)', $r['ok'] && $store->get(1)->url === 'https://opm.example.test:8061');
+$r = $form->handleSave(1, ['url' => '', 'url_clear' => '1'] + $post);
+check('stored URL can be removed', $r['ok'] && $store->get(1)->url === '');
 $noTls = $post;
 unset($noTls['verify_tls']);
 $form->handleSave(1, $noTls);
@@ -434,5 +442,84 @@ $form->handleSave($r['id'], ['name' => 'prtg2.example.test', 'brand' => 'prtg', 
 check('prtg keys untouched when the block is not posted', Settings::fromJson($store->get($r['id'])->settings)->get('prtg_api') === 'v2');
 $o3 = $form->handleSave(0, ['_nms_settings' => 1, 'name' => 'o3', 'brand' => 'opmanager', 'prtg_api' => 'v2'] + $prtgPost);
 check('prtg keys ignored for another brand', Settings::fromJson($store->get($o3['id'])->settings)->get('prtg_api') === 'classic');
+
+// ---- WAF case 7 (1.2.1): each tab saves its own fields; nothing else is posted or changed ----
+$wafSettings = Settings::fromJson('{}')->with([
+    'match_mode' => 'ip_only', 'coverage_states' => '[3,7]',
+    'ticket_source' => 'rules', 'ticket_severities' => '[1,2]', 'production_addressings' => '[7]', 'service_user' => '12',
+    'ticket_use_ipnetwork_entity' => '1', 'ticket_title_pattern' => 'T {alarm_key}', 'ticket_content_pattern' => "C {message}\nD {device}",
+    'ticket_filter_mode' => 'include', 'ticket_filter_event_types' => '["Device Down"]', 'ticket_filter_keywords' => "cpu\ndisk",
+    'outbound_max_attempts' => '7',
+    'hygiene_enabled' => '1', 'hygiene_glpi_users' => '[5]', 'hygiene_glpi_groups' => '[8,9]', 'hygiene_nms_group' => '4',
+    'hygiene_probe_cidrs' => '["198.51.100.0/24","192.0.2.0/24"]', 'hygiene_probe_tcp_ports' => '[22,443]',
+    'hygiene_unmanaged_availabilities' => '["UnManaged","Device Not Monitored."]',
+])->toJson();
+$wid = $store->save(array_merge($connFields, ['name' => 'waf.example.test', 'url' => 'https://nms.example.test', 'is_active' => 0, 'settings' => $wafSettings]));
+$before = Settings::fromJson($store->get($wid)->settings);
+
+// Stored values in the posted shape pass the validation unchanged (what the untouched tabs rely on).
+$round = Config::sanitizeConnectionSettings(ConnectionForm::storedAsPost($before));
+$diff  = [];
+foreach (array_merge(...array_values(ConnectionForm::TAB_KEYS)) as $k) {
+    if (($round['values'][$k] ?? null) !== $before->get($k)) {
+        $diff[] = $k . '=' . ($round['values'][$k] ?? 'missing') . ' vs ' . $before->get($k);
+    }
+}
+check('stored settings round-trip through the form validation', $round['errors'] === [] && $diff === [], implode(' | ', array_merge($round['errors'], $diff)));
+$tabKeys = array_merge(...array_values(ConnectionForm::TAB_KEYS));
+$allKeys = array_diff(array_keys(Settings::DEFAULTS), ['last_hygiene_run', 'last_hygiene_ticket_run', 'last_hygiene_error',
+    'zabbix_host_groups', 'zabbix_min_severity', 'zabbix_include_suppressed', 'prtg_api', 'prtg_groups', 'prtg_alarm_states']);
+check('every settings key belongs to exactly one tab', count($tabKeys) === count(array_unique($tabKeys)) && array_diff($allKeys, $tabKeys) === [] && array_diff($tabKeys, $allKeys) === [], implode(',', array_diff($allKeys, $tabKeys)));
+
+// The production case: tick Active on the Connection tab, change nothing else.
+$h = $form->renderForm($wid);
+check('stored URL is not a field value (no URL posted back)', !preg_match('#value="https?://#', $h) && str_contains($h, 'https://nms.example.test'));
+$r = $form->handleSave($wid, ['_nms_tab' => 'connection', 'name' => 'waf.example.test', 'brand' => 'opmanager', 'url' => '', 'api_key' => '', 'password' => '',
+    'username' => 'pg-nms', 'entities_id' => 1, 'is_recursive' => 1, 'is_active' => 1, 'tickets_enabled' => 1, 'writeback_enabled' => 1, 'verify_tls' => 1]);
+$c = $store->get($wid);
+check('connection tab: Active saved, URL and secrets kept', $r['ok'] && $c->is_active === 1 && $c->url === 'https://nms.example.test' && $c->secret('api_key') === 'key-xyz' && $c->secret('password') === 'token-xyz');
+check('connection tab: settings untouched', $c->settings === $store->get($wid)->settings && Settings::fromJson($c->settings)->toJson() === $before->toJson());
+
+// A settings tab changes its own keys only, and never the connection row.
+$r = $form->handleSave($wid, ['_nms_tab' => 'tickets', 'ticket_source' => 'webhook', 'ticket_severities' => ['1'], 'production_addressings' => ['7'],
+    'service_user' => '12', 'ticket_title_pattern' => 'New {alarm_key}', 'ticket_content_pattern' => 'C2', 'relink_window_hours' => '24',
+    'storm_threshold' => '10', 'storm_window_minutes' => '5', 'ticket_template' => '0', 'ticket_entity_default' => '0',
+    // a field of another tab, posted by mistake, is ignored
+    'match_mode' => 'name_only']);
+$after = Settings::fromJson($store->get($wid)->settings);
+$changed = [];
+foreach (array_keys(Settings::DEFAULTS) as $k) {
+    if ($after->get($k) !== $before->get($k)) {
+        $changed[] = $k;
+    }
+}
+sort($changed);
+check('tickets tab: saved without errors', $r['ok'] && $r['errors'] === [], implode(' | ', $r['errors']));
+check('tickets tab: only its own keys change', $changed === ['ticket_content_pattern', 'ticket_severities', 'ticket_source', 'ticket_title_pattern', 'ticket_use_ipnetwork_entity'], implode(',', $changed));
+check('tickets tab: its unticked checkbox is saved off', $after->get('ticket_use_ipnetwork_entity') === '0');
+check('tickets tab: other tabs keep their checkboxes and lists', $after->get('hygiene_enabled') === '1' && $after->get('hygiene_probe_cidrs') === '["198.51.100.0/24","192.0.2.0/24"]' && $after->get('match_mode') === 'ip_only');
+$c = $store->get($wid);
+check('tickets tab: connection row untouched', $c->is_active === 1 && $c->url === 'https://nms.example.test' && $c->tickets_enabled === 1 && $c->writeback_enabled === 1 && $c->verify_tls === 1 && $c->name === 'waf.example.test');
+
+$r = $form->handleSave($wid, ['_nms_tab' => 'hygiene', 'hygiene_frequency_days' => '7', 'hygiene_agent_stale_days' => '7', 'hygiene_mist_stale_days' => '7',
+    'hygiene_probe_timeout_ms' => '1000', 'hygiene_unmanaged_availabilities' => "UnManaged\nDevice Not Monitored.", 'hygiene_probe_cidrs' => '198.51.100.0/24',
+    'hygiene_probe_tcp_ports' => '22,443', 'hygiene_glpi_users' => ['5'], 'hygiene_glpi_groups' => ['8', '9'], 'hygiene_nms_group' => '4']);
+$after2 = Settings::fromJson($store->get($wid)->settings);
+check('hygiene tab: unticked switch saved off, CIDRs saved', $r['ok'] && $after2->get('hygiene_enabled') === '0' && $after2->get('hygiene_probe_cidrs') === '["198.51.100.0/24"]', implode(' | ', $r['errors']));
+check('hygiene tab: tickets and filter keys untouched', $after2->get('ticket_title_pattern') === 'New {alarm_key}' && $after2->get('ticket_filter_keywords') === "cpu\ndisk");
+
+$r = $form->handleSave($wid, ['_nms_tab' => 'outbound', 'outbound_max_attempts' => '99']);
+check('outbound tab: invalid value reported and stored value kept', $r['errors'] !== [] && Settings::fromJson($store->get($wid)->settings)->get('outbound_max_attempts') === '7');
+
+$r = $form->handleSave($wid, ['_nms_tab' => 'webhook']);
+check('unknown tab refused', $r['ok'] === false);
+$r = $form->handleSave(0, ['_nms_tab' => 'tickets', 'ticket_source' => 'rules']);
+check('settings tab of a new connection refused', $r['ok'] === false);
+check('new connection: only the Connection tab is a form', substr_count($form->renderForm(0), 'name="_nms_tab"') === 1);
+
+// The Test connection form posts the id only.
+preg_match('#<form[^>]*>((?:(?!</form>|<form).)*name="test_connection"(?:(?!</form>|<form).)*)#s', $h . '</form>', $tm);
+preg_match_all('/name="([^"]+)"/', $tm[1] ?? '', $tn);
+check('test connection form posts the id only', ($tn[1] ?? []) === ['id', 'test_connection'], implode(',', $tn[1] ?? []));
 
 done();

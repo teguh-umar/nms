@@ -2,8 +2,8 @@
 
 require __DIR__ . '/bootstrap.php';
 
-// The shared PGN Suite classes must be byte-identical to the canonical copies
-// in …/PGN GLPI Suite/shared/pgnsuite/ (hub §5). No line-ending normalisation
+// The shared ICT Tools classes must be byte-identical to the canonical copies
+// in …/GLPI plugin suite/shared/pgnsuite/ (hub §5). No line-ending normalisation
 // here on purpose: the file itself must be exact.
 $expected = [
     'lib/pgnsuite/ConfigTab.php' => '46FEAA6C01CB000722A496D0922892ED37FFB9CD0CF892F2851EC9423C2B59C8',

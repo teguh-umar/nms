@@ -1,6 +1,6 @@
 {
     "name": "pgn-ict/nms",
-    "description": "NMS Integration for GLPI 11 (PGN GLPI Suite)",
+    "description": "NMS Integration for GLPI 11 (GLPI plugin suite)",
     "type": "glpi-plugin",
     "license": "GPL-3.0-or-later",
     "autoload": {

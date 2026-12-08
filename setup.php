@@ -1,13 +1,13 @@
 <?php
 
 /**
- * NMS Integration - OpManager, PRTG, Zabbix, LibreNMS and SolarWinds <-> GLPI 11 (PGN GLPI Suite)
+ * NMS Integration - OpManager, PRTG, Zabbix, LibreNMS and SolarWinds <-> GLPI 11 (GLPI plugin suite)
  *
  * @author  ICT
  * @license GPL-3.0-or-later
  */
 
-define('PLUGIN_NMS_VERSION', '1.2.0');
+define('PLUGIN_NMS_VERSION', '1.2.1');
 define('PLUGIN_NMS_MIN_GLPI', '11.0.0');
 define('PLUGIN_NMS_MAX_GLPI', '11.99.99');
 
@@ -96,7 +96,7 @@ function plugin_init_nms()
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['nms'] =
         \GlpiPlugin\Nms\SuiteConfig::class . '::section';
 
-    // Shared "PGN Suite" tab on asset forms (hub §5). The itemtype list is plain
+    // Shared "ICT Tools" tab on asset forms (hub §5). The itemtype list is plain
     // strings read from config + glpi_assets_assetdefinitions: custom asset classes
     // are not loaded yet here, so NEVER filter it with class_exists().
     if (!class_exists(\GlpiPlugin\Pgnsuite\AssetTab::class, false)) {

@@ -11,7 +11,7 @@ Parent spec: `2026-11-05-nms-integration-design.md` (goals 1-7, §5.3 capability
 
 ## 1. Intent
 
-PGN runs nms 1.0.0 in production with one connection: its own OpManager. Subsidiaries run other NMS, and Zabbix is
+ORG runs nms 1.0.0 in production with one connection: its own OpManager. Subsidiaries run other NMS, and Zabbix is
 the first brand the user wants. No subsidiary Zabbix access exists yet (user, 2026-11-22), so the driver is built
 from the public Zabbix API documentation and tested on synthetic responses, then verified live when a subsidiary
 opens access.
@@ -41,7 +41,7 @@ reads at a glance once there is more than one NMS.
    - the **Not monitored** list shows which connection(s) *should* see the asset, from the asset's entity;
    - neutral labels: "OpManager devices" -> **"NMS devices"**, "not in OpManager" -> **"not in any NMS"** (page,
      dashboard cards, cron descriptions);
-   - the NMS devices KPI card shows a **per-connection breakdown** ("OpManager PGN 933 · Zabbix X 120");
+   - the NMS devices KPI card shows a **per-connection breakdown** ("OpManager ORG 933 · Zabbix X 120");
    - a **Connection filter** ("All connections" default). Picking one connection **recomputes Coverage %** for that
      connection alone: its devices, and the GLPI assets in its entity (and children when the connection is
      recursive), with that connection's own monitored scope.
@@ -49,7 +49,7 @@ reads at a glance once there is more than one NMS.
 7. **Matching stays inside the connection's entity scope**: a device is matched only to GLPI assets in the
    connection's entity, and in its children when the connection is recursive (parent spec §5.6b). Subsidiaries
    likely reuse private address ranges (10.x, 192.168.x), so without this a subsidiary's Zabbix host could match a
-   PGN asset by IP. The production OpManager connection is on the **root entity with children included** (user,
+   ORG asset by IP. The production OpManager connection is on the **root entity with children included** (user,
    2026-11-22), so its matching does not change. A test pins that: root + recursive gives the same candidates as
    1.0.0's unrestricted lookup.
 8. Brand-neutral wording where a Zabbix connection would otherwise show "OpManager" in the UI: asset tab headings

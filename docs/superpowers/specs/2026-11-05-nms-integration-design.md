@@ -1,7 +1,7 @@
 # NMS Integration (`nms`) — design
 
 Date: 2026-11-05, revised 2026-11-10 · Status: **approved by the user 2026-11-10** · Base: **opmanager 1.3.2** (`67118af`,
-scrubbed history; final and last opmanager release, live on VM-HQ-GLPI per user screenshot 2026-11-10)
+scrubbed history; final and last opmanager release, live on VM-SERVER-04 per user screenshot 2026-11-10)
 
 > Revision 2026-11-10: the first draft was based on 1.2.0 (`e9f8eaa`), which this folder was cloned from. opmanager
 > moved on to 1.3.2 (D34 NMS hygiene, ticket lessons). The baseline, parity list, data model and migration below follow
@@ -10,9 +10,9 @@ scrubbed history; final and last opmanager release, live on VM-HQ-GLPI per user 
 
 ## 1. Intent
 
-PGN watches its own network with ManageEngine OpManager through the `opmanager` plugin. The subsidiaries
-(anak perusahaan) run their own NMS: **PRTG, Zabbix, LibreNMS, SolarWinds**. PGN has no admin login to those systems.
-PGN wants one GLPI plugin that brings every NMS into GLPI the same way: devices matched to GLPI assets, and alarms and
+ORG watches its own network with ManageEngine OpManager through the `opmanager` plugin. The subsidiaries
+(anak perusahaan) run their own NMS: **PRTG, Zabbix, LibreNMS, SolarWinds**. ORG has no admin login to those systems.
+ORG wants one GLPI plugin that brings every NMS into GLPI the same way: devices matched to GLPI assets, and alarms and
 availability on the asset tab. It replaces `opmanager`. It is one plugin, not one per brand, so that an asset watched
 by two NMS can never open two tickets.
 
@@ -21,16 +21,16 @@ by two NMS can never open two tickets.
 1. One plugin `nms` ("NMS Integration") with a **driver per brand**. Release 1 brands: **OpManager, PRTG, Zabbix,
    LibreNMS, SolarWinds**. Nagios, OpenNMS and Motadata come later, as new drivers with no core change.
 2. **API first.** Every brand is reached through its API, pulled by cron, as opmanager does today. Each subsidiary
-   creates an API account or token for PGN and opens the network path from the GLPI VM to its NMS. A webhook is an
+   creates an API account or token for ORG and opens the network path from the GLPI VM to its NMS. A webhook is an
    optional extra per brand, never the main path.
 3. **Connections per entity** (hub §4 rule 3). A connection has a brand, URL, credentials, verify-TLS and a GLPI
    entity. One entity may hold several connections.
-4. **OpManager parity.** Everything opmanager 1.3.2 does keeps working, including D34 NMS hygiene (§5.10), for the PGN OpManager connection: device sync,
+4. **OpManager parity.** Everything opmanager 1.3.2 does keeps working, including D34 NMS hygiene (§5.10), for the ORG OpManager connection: device sync,
    AlarmSync, webhook receiver, ticket engine (filters, storms, relink window, production ranges, Closed is final
    (D30)), outbound note/ack/clear outbox (D24–D27), Coverage page, dashboard cards, asset-tab section, Setup,
    self-check, ICT Tools menu entry.
 5. **Subsidiary alarms are shown, not ticketed.** For subsidiary connections, alarms appear on the asset tab (and in
-   the alarm list or dashboard). **Ticket creation is a per-connection switch**: on for PGN OpManager, **off by
+   the alarm list or dashboard). **Ticket creation is a per-connection switch**: on for ORG OpManager, **off by
    default** for the others. The engine stays brand-neutral so turning it on later needs no release.
 6. **Write-back is optional per connection.** Each connection is read-only by default. Note, ack and clear to the NMS
    can be switched on per connection, only when the brand's driver supports it and the subsidiary's token allows it.
@@ -39,7 +39,7 @@ by two NMS can never open two tickets.
    one or in bulk, picking the asset type (NetworkEquipment, Computer, or a GLPI 11 custom asset). The asset is then
    created in the connection's entity and linked. Rejected devices are remembered and stay hidden until the rejection
    is undone.
-8. **Approval is a profile right** (e.g. `plugin_nms_approve`), entity-scoped. A central PGN profile with recursive
+8. **Approval is a profile right** (e.g. `plugin_nms_approve`), entity-scoped. A central ORG profile with recursive
    entities approves for every subsidiary. A subsidiary user approves only for their own entity and sees only that
    entity's devices.
 9. **Entity isolation everywhere** (closes opmanager's open entity audit A–G, hub §4 rule 16). Device, alarm,
@@ -69,7 +69,7 @@ by two NMS can never open two tickets.
 Key/dir `nms`, PSR-4 `GlpiPlugin\Nms\` → `src/`, tables `glpi_plugin_nms_*` (new; not opmanager's), rights and config
 context `plugin:nms`, display name "NMS Integration". **Search option IDs, AssetTab order and Menu order are requested
 from the orchestrator**; opmanager keeps its own until uninstalled. **Allocated by the orchestrator (hub §7
-2026-11-10):** search option IDs **8380–8389** on core asset types, **AssetTab order 65**, **Menu order 65**, **PGN
+2026-11-10):** search option IDs **8380–8389** on core asset types, **AssetTab order 65**, **Menu order 65**, **ORG
 Suite config tab order 75**. The cloned code still carries opmanager's 60/60/70; they must change to these values,
 since opmanager and nms run side by side until cutover.
 
@@ -123,26 +123,26 @@ Info/Clear). Ticket severity filters work on the common scale. The OpManager map
   (`matched`, `pending`, `approved`, `rejected`, `manual`).
 - `alarms`, `outbox`, `storms`, `ticketrequests`: as opmanager's, plus `connections_id`.
 - Ticket settings (template, title/content pattern, service user, filters, storms, production ranges) move from global
-  config to **per connection**, with the PGN OpManager connection carrying today's values.
+  config to **per connection**, with the ORG OpManager connection carrying today's values.
 
 ### 5.6 Cross-NMS dedup
 
 Ticket dedup keys on the **GLPI asset** (itemtype + id), not on the NMS alarm id: an open ticket for an asset absorbs
 an alarm on that asset from any connection (as a followup and link). Designed and unit-tested now, exercised in
 production only when a second connection turns tickets on. **My call:** dedup and absorb sit behind the tickets switch.
-An alarm from a connection with tickets off never touches any ticket (no followup on PGN's ticket), so one
+An alarm from a connection with tickets off never touches any ticket (no followup on ORG's ticket), so one
 subsidiary's alarm text never lands in another entity's ticket.
 
 ### 5.6b Entity scope of a connection (my call)
 
 A connection has an entity and an "include sub-entities" flag. Matching, lists and approval cover that scope. The
-migrated PGN OpManager connection takes the entity that opmanager 1.3.2 effectively covers (its devices' and assets'
+migrated ORG OpManager connection takes the entity that opmanager 1.3.2 effectively covers (its devices' and assets'
 entities; the root entity, recursive, if they span several), so no existing link falls outside it. A subsidiary
 connection defaults to its own entity, recursive.
 
 ### 5.6c Approval applies to every connection (my call)
 
-opmanager 1.3.2 never creates assets (it only matches; D34 reports unregistered devices in a ticket). So the approval gate is new for all connections, PGN
+opmanager 1.3.2 never creates assets (it only matches; D34 reports unregistered devices in a ticket). So the approval gate is new for all connections, ORG
 OpManager included, and changes no existing behaviour.
 
 ### 5.7 UI
@@ -179,7 +179,7 @@ My calls to fit D34 with this spec:
 - Class A ("monitored, not in GLPI") devices are exactly the approval list of goal 7. Approving one creates the asset
   and clears it from the next hygiene ticket; rejecting it does **not** create an exception (exceptions stay a separate,
   explicit action with a reason).
-- Hygiene **tickets** follow the per-connection tickets switch: on for PGN OpManager (today's settings migrated), off by
+- Hygiene **tickets** follow the per-connection tickets switch: on for ORG OpManager (today's settings migrated), off by
   default for subsidiaries. Classification and the hygiene block still show for every connection.
 - Hygiene settings (groups, users, ITIL category, frequency, probe CIDRs) move to per connection.
 
@@ -212,7 +212,7 @@ only fictional fixtures (no real IPs, hostnames, subnets or names).
 ## 6. Migration and cutover
 
 1. Install `nms` next to `opmanager`. The installer, when `glpi_plugin_opmanager_*` exists, creates one OpManager
-   connection in the PGN entity from opmanager's config (URL, API key, webhook token re-encrypted under nms) and copies
+   connection in the ORG entity from opmanager's config (URL, API key, webhook token re-encrypted under nms) and copies
    devices (with the D34 columns `liveness_*`, `hygiene_state`), alarms, ticket links, ticket requests, storms, outbox,
    `deviceexceptions`, `hygienetickets`, `hygieneitems`, the `hygiene_*` config keys and profile rights (incl.
    `plugin_opmanager_hygiene` → `plugin_nms_hygiene`); the full list of 1.3.x additions is opmanager D34 spec §8.
@@ -247,7 +247,7 @@ polling intervals per brand, the common severity table, page layouts, and test s
 | Brands release 1: OpManager, PRTG, Zabbix, LibreNMS, SolarWinds | user |
 | API first, pull | user |
 | Subsidiary alarms shown on the asset tab; tickets undecided → per-connection switch, off by default | user (switch: approved) |
-| Match, create only after approval; approver = central PGN or the subsidiary's own user | user |
+| Match, create only after approval; approver = central ORG or the subsidiary's own user | user |
 | Cutover: no extra conditions | user |
 | Read-only by default, write-back switch per connection | Claude (agreed in chat) |
 | Dedup on GLPI asset | Claude |

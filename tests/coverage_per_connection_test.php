@@ -47,10 +47,10 @@ $all  = substr($page, strpos($page, '} else {'), strpos($page, '$report = Report
 check('overlap: All connections runs one asset query, no scope, no union', substr_count($all, '->assets(') === 1 && !str_contains($all, 'EntityScope') && !str_contains($all, 'forConnection') && (bool) preg_match('/->assets\(Config::assetItemtypes\(\), Config::coverageStatesOf\(\$active\)\);/', $all));
 
 $conns = [
-    1 => ['name' => 'OpManager PGN', 'brand' => 'opmanager', 'scope' => null],
+    1 => ['name' => 'OpManager ORG', 'brand' => 'opmanager', 'scope' => null],
     2 => ['name' => 'Zabbix X', 'brand' => 'zabbix', 'scope' => [81, 82]],
 ];
-check('expectedFrom lists connections covering the entity', View::expectedFrom(82, $conns) === 'OpManager PGN, Zabbix X');
+check('expectedFrom lists connections covering the entity', View::expectedFrom(82, $conns) === 'OpManager ORG, Zabbix X');
 check('expectedFrom none', View::expectedFrom(5, [2 => $conns[2]]) === 'none');
 
 $state = ['list' => 'not_in_glpi', 'page' => 1, 'production_only' => false, 'category' => '', 'connection' => 2];
@@ -59,9 +59,9 @@ foreach (['not_in_glpi', 'ambiguous', 'name_differs', 'stale'] as $l) {
 }
 check('not_monitored: Expected from column', in_array('Expected from', View::csvRows('not_monitored', [], $conns)['header'], true));
 $csv = View::csvRows('not_in_glpi', [$devices[1]], $conns);
-check('csv cell is plain text', in_array("OpManager PGN \u{00B7} opmanager", $csv['rows'][0], true));
+check('csv cell is plain text', in_array("OpManager ORG \u{00B7} opmanager", $csv['rows'][0], true));
 $nm = View::csvRows('not_monitored', [$assets[1]], $conns);
-check('csv not monitored expected from', end($nm['rows'][0]) === 'OpManager PGN, Zabbix X');
+check('csv not monitored expected from', end($nm['rows'][0]) === 'OpManager ORG, Zabbix X');
 
 $conns['1']['name'] = '<b>OpM</b>';
 $report = $r;

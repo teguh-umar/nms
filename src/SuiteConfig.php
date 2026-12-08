@@ -19,7 +19,7 @@ final class SuiteConfig
 
     public const CONFIG_PATH = '/plugins/nms/front/config.php';
 
-    /** Hidden field marking a POST that came from the PGN Suite tab. */
+    /** Hidden field marking a POST that came from the ICT Tools tab. */
     public const FROM_SUITE_FIELD = '_from_pgnsuite';
 
     public static function section(): ?array

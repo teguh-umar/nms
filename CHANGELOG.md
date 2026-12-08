@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.1 (nms)
+
+- Final release of the connection form fix (WAF case 7). Same code as 1.2.1-rc1, which passed on staging (GLPI 11.0.13, fake data): upgrade test from 1.2.0 with a page crawl before and after (no broken page, no new PHP error), and a form test over HTTP. In that test each tab saved unchanged posts no URL and changes nothing, a change on one tab changes only that setting, URL blank keeps it and "Remove" clears it, and Test connection and Generate new token still work. Only the version changes. Staging has no WAF: the per-tab saves behind the production WAF are checked with runbook 1.2.1.
+
+## 1.2.1-rc1 (nms)
+
+- Fix (WAF case 7): a web application firewall in front of GLPI blocked **Save** on the connection form (Attack ID 20000008), so a connection could not be activated from the form. The form sent every tab at once, with the stored NMS URL, the ticket patterns and the hygiene lists. Now:
+  - every tab of the connection form is its own form with its own **Save**: a save sends that tab's fields only, and the other tabs keep their stored values. The connection row (name, URL, entity, Active, Tickets, Write-back) changes only from the **Connection** tab;
+  - the stored NMS URL is shown as text, not as the field's value: leave the field blank to keep it, type a new URL to change it, or tick "Remove the stored value". A save that does not change the URL sends no URL;
+  - **Test connection** and **Generate new token** have their own small forms and send the connection id only;
+  - a new connection is created from the Connection tab; its other tabs are edited once it exists.
+- Not verified behind the production WAF: the WAF log has not yet named the parameter that triggered the block. Runbook 1.2.1 says what to check.
+
 ## 1.2.0 (nms)
 
 - Final release of the PRTG driver. Same code as 1.2.0-rc1, which passed the synthetic staging test (install from the zip; a PRTG connection against the offline mock with the classic API, then switched to API v2: Test connection, device and alarm sync, no tickets, no write calls on v2, cleanup and full restore check). Only the version changes. Not verified against a live PRTG (user decision 2026-11-22): treat the first sync of a real subsidiary connection as a test, as the runbook says.
@@ -168,15 +181,15 @@ Same code as 1.3.0-rc7, which passed the production check on 2026-11-10. The rc 
 
 ## 1.2.0
 
-- OpManager moved into the shared sidebar menu **ICT Tools** (one menu for all PGN plugins,
+- OpManager moved into the shared sidebar menu **ICT Tools** (one menu for all suite plugins,
   one entry per plugin). The own top-level "OpManager" menu is gone. Devices, Alarms and
   Coverage are now tabs at the top of each OpManager page.
 - The menu label can be changed in Setup > General > suite tab > General (default "ICT Tools").
 - Plugin author is now "ICT".
 - Ships the shared suite files Menu r1, ConfigTab r4 and AssetTab r2.
 - Log in again after the upgrade: GLPI keeps the menu in the session.
-- While other PGN plugins are not yet upgraded, they keep their own menus, and the Setup tab
-  may still be called "PGN Suite" (the first plugin loaded supplies the tab).
+- While other suite plugins are not yet upgraded, they keep their own menus, and the Setup tab
+  may still be called "ICT Tools" (the first plugin loaded supplies the tab).
 
 ## 1.1.0
 
@@ -222,7 +235,7 @@ Same code as 1.3.0-rc7, which passed the production check on 2026-11-10. The rc 
 ## 1.0.0
 
 First major release. It contains no new features; it is the production-verified state of 0.6.0
-on VM-GLPI-01 (user, 2026-10-02):
+on VM-SERVER-03 (user, 2026-10-02):
 - OpManager device sync and matching to GLPI assets, with a Monitoring section on the assets;
 - tickets from Critical alarms on production IP ranges, with an alarm filter;
 - an OpManager webhook receiver;
@@ -346,6 +359,6 @@ A `/code-review low` pass over the whole history (`d4b7871..0.6.0`) reported no 
   existing GLPI assets (Computer, NetworkEquipment, custom assets). Five match modes;
   manual pins always win; a name or IP owned by more than one asset goes to "Needs review".
 - OpManager sidebar sector with the device list and manual pin/unpin.
-- "Monitoring" section in the shared PGN Suite asset tab.
-- Setup in Setup > General > PGN Suite > OpManager; API key encrypted at rest.
+- "Monitoring" section in the shared ICT Tools asset tab.
+- Setup in Setup > General > ICT Tools > OpManager; API key encrypted at rest.
 - Alarms and tickets are NOT in this release (Plan 2).

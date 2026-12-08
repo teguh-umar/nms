@@ -23,6 +23,35 @@ final class ConnectionForm
     /** Hidden field: the POST carries the whole settings form (absent = settings untouched). */
     public const SETTINGS_MARKER = '_nms_settings';
 
+    /**
+     * Hidden field: the POST carries one tab only (1.2.1, WAF case 7). Every tab is its own form,
+     * so a save sends that tab's fields and nothing else: a production WAF blocked the single
+     * form that posted every tab at once. Fields of the other tabs keep their stored values.
+     */
+    public const TAB_MARKER = '_nms_tab';
+
+    /** Settings keys saved by each settings tab. The Connection tab saves the connection row and the brand block. */
+    public const TAB_KEYS = [
+        'matching' => ['match_mode', 'coverage_states'],
+        'tickets'  => ['ticket_source', 'ticket_severities', 'production_addressings', 'ticket_template', 'service_user',
+            'ticket_entity_default', 'ticket_use_ipnetwork_entity', 'ticket_title_pattern', 'ticket_content_pattern',
+            'relink_window_hours', 'storm_threshold', 'storm_window_minutes'],
+        'filter'   => ['ticket_filter_mode', 'ticket_filter_event_types', 'ticket_filter_keywords'],
+        'outbound' => ['outbound_max_attempts'],
+        'hygiene'  => ['hygiene_enabled', 'hygiene_frequency_days', 'hygiene_glpi_groups', 'hygiene_glpi_users',
+            'hygiene_itil_category', 'hygiene_nms_group', 'hygiene_ticket_template', 'hygiene_unmanaged_availabilities',
+            'hygiene_agent_stale_days', 'hygiene_mist_stale_days', 'hygiene_probe_cidrs', 'hygiene_probe_tcp_ports',
+            'hygiene_probe_timeout_ms'],
+    ];
+
+    /** Stored JSON lists posted as arrays (multi-selects, checkbox groups). */
+    private const POST_ARRAYS = ['coverage_states', 'ticket_severities', 'production_addressings', 'ticket_filter_event_types',
+        'hygiene_glpi_groups', 'hygiene_glpi_users'];
+    /** Stored JSON lists posted as one value per line. */
+    private const POST_LINES = ['hygiene_unmanaged_availabilities', 'hygiene_probe_cidrs'];
+    /** Stored '1'/'0' posted as a checkbox (absent = off). */
+    private const POST_CHECKBOXES = ['ticket_use_ipnetwork_entity', 'hygiene_enabled'];
+
     /** Session key: [connections_id => token] shown once after "Generate new token". */
     public const NEW_TOKEN_KEY = 'plugin_nms_new_webhook_token';
 
@@ -92,10 +121,6 @@ final class ConnectionForm
         $data     = self::lookups((int) $conn->id);
 
         ob_start();
-        echo '<form method="post" action="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . (int) $conn->id)) . '">';
-        echo \Html::hidden('id', ['value' => (int) $conn->id]);
-        echo \Html::hidden(self::SETTINGS_MARKER, ['value' => 1]);
-
         $labels = [
             'connection' => __('Connection', 'nms'),
             'matching'   => __('Matching', 'nms'),
@@ -113,6 +138,20 @@ final class ConnectionForm
         echo '</ul><div class="tab-content border border-top-0 rounded-bottom p-3 mb-3">';
         foreach (self::TABS as $i => $tab) {
             echo '<div class="tab-pane' . ($i === 0 ? ' active show' : '') . '" role="tabpanel" id="nms-tab-' . $tab . '">';
+            if ($conn->id === 0 && $tab !== 'connection') {
+                // A new connection gets its brand's defaults when created: these tabs are edited after that.
+                echo '<div class="alert alert-info">' . __s('Save the connection first: this tab can be edited once it exists.', 'nms') . '</div></div>';
+                continue;
+            }
+            // One form per tab: a Save sends this tab's fields only (WAF case 7).
+            // The Webhook tab has no settings, only its "Generate new token" button.
+            $saves = $tab !== 'webhook';
+            if ($canedit && ($saves || $conn->id > 0)) {
+                echo self::openForm((int) $conn->id);
+                if ($saves) {
+                    echo \Html::hidden(self::TAB_MARKER, ['value' => $tab]);
+                }
+            }
             match ($tab) {
                 'connection' => self::tabConnection($conn, $caps, $disabled, $canedit),
                 'matching'   => self::tabMatching($s, $canedit),
@@ -122,20 +161,29 @@ final class ConnectionForm
                 'outbound'   => self::tabOutbound($s, $data['outbox'], $disabled),
                 'hygiene'    => self::tabHygiene($s, $data['hygiene'], $disabled, $canedit),
             };
+            if ($canedit && ($saves || $conn->id > 0)) {
+                if ($saves) {
+                    echo '<div class="mt-3">' . \Html::submit(_sx('button', 'Save'), ['name' => 'update_connection', 'class' => 'btn btn-primary']) . '</div>';
+                }
+                \Html::closeForm();
+            }
             echo '</div>';
         }
         echo '</div>';
 
-        if ($canedit) {
-            echo '<div class="d-flex gap-2">';
-            echo \Html::submit(_sx('button', 'Save'), ['name' => 'update_connection', 'class' => 'btn btn-primary']);
-            if ($conn->id > 0) {
-                echo \Html::submit(__('Test connection', 'nms'), ['name' => 'test_connection', 'class' => 'btn btn-outline-secondary']);
-            }
-            echo '</div>';
+        if ($canedit && $conn->id > 0) {
+            // Its own form: the test posts the id only, never the fields of a tab.
+            echo self::openForm((int) $conn->id);
+            echo \Html::submit(__('Test connection', 'nms'), ['name' => 'test_connection', 'class' => 'btn btn-outline-secondary']);
+            \Html::closeForm();
         }
-        \Html::closeForm();
         return (string) ob_get_clean();
+    }
+
+    private static function openForm(int $id): string
+    {
+        return '<form method="post" action="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . $id)) . '">'
+            . \Html::hidden('id', ['value' => $id]);
     }
 
     /**
@@ -153,17 +201,17 @@ final class ConnectionForm
         if ($conn === null) {
             return $fail(__('Connection not found', 'nms'));
         }
-        $brand = (string) ($post['brand'] ?? $conn->brand);
-        if (!in_array($brand, Connection::BRANDS, true)) {
-            return $fail(__('Unknown NMS brand', 'nms'));
+        // Which part of the form was posted: one tab (the form since 1.2.1), every tab
+        // (SETTINGS_MARKER, the single form before 1.2.1) or, with no marker, the connection row only.
+        $tab = (string) ($post[self::TAB_MARKER] ?? '');
+        if ($tab === '') {
+            $tab = empty($post[self::SETTINGS_MARKER]) ? 'connection' : 'all';
+        } elseif ($tab !== 'connection' && !isset(self::TAB_KEYS[$tab])) {
+            return $fail(__('Unknown form tab', 'nms'));
         }
-        $name = trim((string) ($post['name'] ?? $conn->name));
-        if ($name === '') {
-            return $fail(__('A connection needs a name', 'nms'));
-        }
-        $url = rtrim(trim((string) ($post['url'] ?? $conn->url)), '/');
-        if ($url !== '' && preg_match('#^https?://[^\s/]+(/[^\s]*)?$#i', $url) !== 1) {
-            return $fail(__('The URL must start with http:// or https://', 'nms'));
+        $rowPosted = $tab === 'connection' || $tab === 'all';
+        if ($id === 0 && !$rowPosted) {
+            return $fail(__('Save the connection first: this tab can be edited once it exists.', 'nms'));
         }
 
         $enc    = new \GLPIKey();
@@ -175,24 +223,46 @@ final class ConnectionForm
             return $v !== '' ? (string) $enc->encrypt($v) : $stored;
         };
 
-        $fields = [
-            'id'                => $id,
-            'name'              => $name,
-            'brand'             => $brand,
-            'entities_id'       => max(0, (int) ($post['entities_id'] ?? $conn->entities_id)),
-            'is_recursive'      => !empty($post['is_recursive']) ? 1 : 0,
-            'url'               => $url,
-            'username'          => trim((string) ($post['username'] ?? $conn->username)),
-            'api_key'           => $secret('api_key', $conn->api_key),
-            'password'          => $secret('password', $conn->password),
-            // The webhook token is generated (generateToken), never typed in.
-            'webhook_token'     => $conn->webhook_token,
-            'verify_tls'        => !empty($post['verify_tls']) ? 1 : 0,
-            'is_active'         => !empty($post['is_active']) ? 1 : 0,
-            'writeback_enabled' => !empty($post['writeback_enabled']) ? 1 : 0,
-            'tickets_enabled'   => !empty($post['tickets_enabled']) ? 1 : 0,
-            'date_mod'          => date('Y-m-d H:i:s'),
-        ];
+        if ($rowPosted) {
+            $brand = (string) ($post['brand'] ?? $conn->brand);
+            if (!in_array($brand, Connection::BRANDS, true)) {
+                return $fail(__('Unknown NMS brand', 'nms'));
+            }
+            $name = trim((string) ($post['name'] ?? $conn->name));
+            if ($name === '') {
+                return $fail(__('A connection needs a name', 'nms'));
+            }
+            // The stored URL is never rendered back into the field (WAF case 7): blank = keep, like a secret.
+            $url = !empty($post['url_clear']) ? '' : rtrim(trim((string) ($post['url'] ?? '')), '/');
+            if ($url === '' && empty($post['url_clear'])) {
+                $url = $conn->url;
+            }
+            if ($url !== '' && preg_match('#^https?://[^\s/]+(/[^\s]*)?$#i', $url) !== 1) {
+                return $fail(__('The URL must start with http:// or https://', 'nms'));
+            }
+            $fields = [
+                'id'                => $id,
+                'name'              => $name,
+                'brand'             => $brand,
+                'entities_id'       => max(0, (int) ($post['entities_id'] ?? $conn->entities_id)),
+                'is_recursive'      => !empty($post['is_recursive']) ? 1 : 0,
+                'url'               => $url,
+                'username'          => trim((string) ($post['username'] ?? $conn->username)),
+                'api_key'           => $secret('api_key', $conn->api_key),
+                'password'          => $secret('password', $conn->password),
+                // The webhook token is generated (generateToken), never typed in.
+                'webhook_token'     => $conn->webhook_token,
+                'verify_tls'        => !empty($post['verify_tls']) ? 1 : 0,
+                'is_active'         => !empty($post['is_active']) ? 1 : 0,
+                'writeback_enabled' => !empty($post['writeback_enabled']) ? 1 : 0,
+                'tickets_enabled'   => !empty($post['tickets_enabled']) ? 1 : 0,
+                'date_mod'          => date('Y-m-d H:i:s'),
+            ];
+        } else {
+            // A settings tab: the connection row stays as stored.
+            $brand  = $conn->brand;
+            $fields = ['id' => $id, 'brand' => $brand, 'date_mod' => date('Y-m-d H:i:s')];
+        }
 
         $errors = [];
         if ($id === 0) {
@@ -202,10 +272,20 @@ final class ConnectionForm
         } else {
             $settings = Settings::fromJson($conn->settings);
         }
-        if (!empty($post[self::SETTINGS_MARKER])) {
-            $checked = Config::sanitizeConnectionSettings($post);
+        if ($tab === 'connection') {
+            // The brand block (Zabbix, PRTG) sits on the Connection tab.
+            $values = self::brandValues($brand, $post, $fields);
+            if ($values !== []) {
+                $fields['settings'] = $settings->with($values)->toJson();
+            }
+        } else {
+            $keys = $tab === 'all' ? array_merge(...array_values(self::TAB_KEYS)) : self::TAB_KEYS[$tab];
+            $own  = array_flip($keys);
+            // The other tabs' fields are not posted: validate with their stored values, keep only this tab's.
+            $input   = $tab === 'all' ? $post : array_intersect_key($post, $own) + array_diff_key(self::storedAsPost($settings), $own);
+            $checked = Config::sanitizeConnectionSettings($input);
             $errors  = $checked['errors'];
-            $values  = $checked['values'];
+            $values  = array_intersect_key($checked['values'], $own);
             if ($id === 0) {
                 // The new form shows OpManager defaults: a value left at them yields to the brand default.
                 foreach ($values as $k => $v) {
@@ -214,17 +294,8 @@ final class ConnectionForm
                     }
                 }
             }
-            // The Zabbix block is posted only for a Zabbix connection.
-            if ($brand === 'zabbix' && isset($post['zabbix_min_severity'])) {
-                $values += Config::sanitizeZabbix($post);
-            }
-            // The PRTG block is posted only for a PRTG connection.
-            if ($brand === 'prtg' && isset($post['prtg_api'])) {
-                $values += Config::sanitizePrtg($post);
-                // API v2 is read-only: a saved write-back switch cannot stay on.
-                if ($values['prtg_api'] === 'v2') {
-                    $fields['writeback_enabled'] = 0;
-                }
+            if ($tab === 'all') {
+                $values += self::brandValues($brand, $post, $fields);
             }
             $fields['settings'] = $settings->with($values)->toJson();
         }
@@ -236,6 +307,56 @@ final class ConnectionForm
             'message' => $id > 0 ? __('Connection saved', 'nms') : __('Connection created', 'nms'),
             'errors'  => $errors,
         ];
+    }
+
+    /**
+     * The brand block of the Connection tab, validated. Posted only for its own brand.
+     *
+     * @param array<string, mixed> $fields the connection row being saved (PRTG API v2 turns write-back off)
+     * @return array<string, string>
+     */
+    private static function brandValues(string $brand, array $post, array &$fields): array
+    {
+        if ($brand === 'zabbix' && isset($post['zabbix_min_severity'])) {
+            return Config::sanitizeZabbix($post);
+        }
+        if ($brand === 'prtg' && isset($post['prtg_api'])) {
+            $values = Config::sanitizePrtg($post);
+            // API v2 is read-only: a saved write-back switch cannot stay on.
+            if ($values['prtg_api'] === 'v2' && array_key_exists('writeback_enabled', $fields)) {
+                $fields['writeback_enabled'] = 0;
+            }
+            return $values;
+        }
+        return [];
+    }
+
+    /**
+     * Stored settings in the shape the form posts them, so the tabs that were not posted
+     * pass the same validation unchanged. Pure.
+     *
+     * @return array<string, mixed>
+     */
+    public static function storedAsPost(Settings $s): array
+    {
+        $out = [];
+        foreach (array_merge(...array_values(self::TAB_KEYS)) as $key) {
+            $v = $s->get($key);
+            if (in_array($key, self::POST_ARRAYS, true)) {
+                $out[$key] = array_map('strval', (array) (json_decode($v, true) ?: []));
+            } elseif (in_array($key, self::POST_LINES, true)) {
+                $out[$key] = implode("\n", array_map('strval', (array) (json_decode($v, true) ?: [])));
+            } elseif ($key === 'hygiene_probe_tcp_ports') {
+                $out[$key] = implode(',', array_map('strval', (array) (json_decode($v, true) ?: [])));
+            } elseif (in_array($key, self::POST_CHECKBOXES, true)) {
+                if ($v === '1') {
+                    $out[$key] = '1';
+                }
+            } else {
+                $out[$key] = $v;
+            }
+        }
+        return $out;
     }
 
     /** New webhook token for a connection; returned once for display, stored encrypted. */
@@ -304,7 +425,7 @@ final class ConnectionForm
         }
         echo '</select></div>';
 
-        echo self::textRow('nms-url', 'url', __('URL', 'nms'), $conn->url, 'url', $disabled);
+        self::urlRow($conn->url, $disabled);
         self::secretRow('api_key', __('API key', 'nms'), $conn->api_key !== '', $disabled);
         echo self::textRow('nms-username', 'username', __('Username', 'nms'), $conn->username, 'text', $disabled);
         self::secretRow('password', __('Password', 'nms'), $conn->password !== '', $disabled);
@@ -583,6 +704,25 @@ final class ConnectionForm
         if ($stored) {
             echo '<div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="' . $name . '_clear" value="1" id="nms-' . $name . '-clear"' . $disabled . '>'
                 . '<label class="form-check-label" for="nms-' . $name . '-clear">' . __s('Remove the stored value', 'nms') . '</label></div>';
+        }
+        echo '</div>';
+    }
+
+    /**
+     * The NMS URL. The stored URL is shown as text, never as the field's value, so a save that
+     * does not change it posts no URL (WAF case 7: a URL in a POST parameter is blocked). Blank = keep.
+     */
+    private static function urlRow(string $stored, string $disabled): void
+    {
+        echo '<div class="mb-2"><label class="form-label" for="nms-url">' . __s('URL', 'nms') . '</label>';
+        if ($stored !== '') {
+            echo '<div class="mb-1">' . __s('Stored', 'nms') . ': <code>' . htmlescape($stored) . '</code></div>';
+        }
+        echo '<input type="text" class="form-control" id="nms-url" name="url" value="" autocomplete="off" placeholder="'
+            . htmlescape($stored !== '' ? __('Leave blank to keep the stored URL', 'nms') : 'https://') . '"' . $disabled . '>';
+        if ($stored !== '') {
+            echo '<div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="url_clear" value="1" id="nms-url-clear"' . $disabled . '>'
+                . '<label class="form-check-label" for="nms-url-clear">' . __s('Remove the stored value', 'nms') . '</label></div>';
         }
         echo '</div>';
     }
