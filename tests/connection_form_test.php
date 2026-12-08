@@ -525,4 +525,9 @@ preg_match('#<form[^>]*>((?:(?!</form>|<form).)*name="test_connection"(?:(?!</fo
 preg_match_all('/name="([^"]+)"/', $tm[1] ?? '', $tn);
 check('test connection form posts the id only', ($tn[1] ?? []) === ['id', 'test_connection'], implode(',', $tn[1] ?? []));
 
+
+// A connection saved without a name still has link text in the list (no Edit column since 1.2.2).
+$idN = $store->save(array_merge($connFields, ['name' => '']));
+check('list: unnamed connection still opens', str_contains($form->renderList(), 'connection.form.php?id=' . $idN . '">No name (' . $idN . ')</a>'));
+
 done();

@@ -91,7 +91,8 @@ final class ConnectionForm
             }
             $out .= '<tr>'
                 // The name opens the form, as in the other suite plugins: no separate Edit column.
-                . '<td><a href="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . (int) $conn->id)) . '">' . htmlescape($conn->name) . '</a></td>'
+                // A row without a name still gets link text, or it could not be opened at all.
+                . '<td><a href="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . (int) $conn->id)) . '">' . htmlescape($conn->name !== '' ? $conn->name : sprintf(__('No name (%d)', 'nms'), $conn->id)) . '</a></td>'
                 . '<td>' . htmlescape($conn->brand) . '</td>'
                 . '<td>' . htmlescape((string) \Dropdown::getDropdownName('glpi_entities', $conn->entities_id))
                     . ($conn->is_recursive === 1 ? ' ' . __s('(and children)', 'nms') : '') . '</td>'

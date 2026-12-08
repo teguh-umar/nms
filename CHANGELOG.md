@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2-rc2 (nms)
+
+- Connection list: a connection without a name is listed as "No name (id)", so it can still be opened now that the Edit column is gone. Found on staging with 1.2.2-rc1.
+
 ## 1.2.2-rc1 (nms)
 
 - Setup > Plugins now shows the wrench (configure) icon for NMS Integration, as for the other suite plugins. It opens front/config.php: users with core config read rights land on the shared settings page (Setup > ICT Tools, nms section), and NMS admins without them get the standalone settings page.
