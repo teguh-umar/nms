@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2 (nms)
+
+- Final release of the layout changes. Same code as 1.2.2-rc2, which passed on staging (GLPI 11.0.13, fake data): upgrade test from 1.2.1 with a page crawl (no broken page, no new PHP error), an HTTP check of the wrench, the connection list links and the entity names, and the 1.2.1 connection form test again. Only the version changes. No database change.
+
+## 1.2.2-rc2 (nms)
+
+- Connection list: a connection without a name is listed as "No name (id)", so it can still be opened now that the Edit column is gone. Found on staging with 1.2.2-rc1.
+
+## 1.2.2-rc1 (nms)
+
+- Setup > Plugins now shows the wrench (configure) icon for NMS Integration, as for the other suite plugins. It opens front/config.php: users with core config read rights land on the shared settings page (Setup > ICT Tools, nms section), and NMS admins without them get the standalone settings page.
+- Connection list: the connection name opens its form, as in the other suite plugins; the separate Edit column is gone. The Entity column shows the entity name, with "(and children)" when the connection is recursive, instead of the entity id.
+
 ## 1.2.1 (nms)
 
 - Final release of the connection form fix (WAF case 7). Same code as 1.2.1-rc1, which passed on staging (GLPI 11.0.13, fake data): upgrade test from 1.2.0 with a page crawl before and after (no broken page, no new PHP error), and a form test over HTTP. In that test each tab saved unchanged posts no URL and changes nothing, a change on one tab changes only that setting, URL blank keeps it and "Remove" clears it, and Test connection and Generate new token still work. Only the version changes. Staging has no WAF: the per-tab saves behind the production WAF are checked with runbook 1.2.1.

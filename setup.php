@@ -7,7 +7,7 @@
  * @license GPL-3.0-or-later
  */
 
-define('PLUGIN_NMS_VERSION', '1.2.1');
+define('PLUGIN_NMS_VERSION', '1.2.2');
 define('PLUGIN_NMS_MIN_GLPI', '11.0.0');
 define('PLUGIN_NMS_MAX_GLPI', '11.99.99');
 
@@ -93,6 +93,9 @@ function plugin_init_nms()
         require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';
     }
     \GlpiPlugin\Pgnsuite\ConfigTab::register();
+    // The wrench in Setup > Plugins (hub §4). front/config.php sends core-config readers to
+    // the shared settings page on the nms section; NMS admins without it get the standalone page.
+    $PLUGIN_HOOKS['config_page']['nms'] = 'front/config.php';
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['nms'] =
         \GlpiPlugin\Nms\SuiteConfig::class . '::section';
 
