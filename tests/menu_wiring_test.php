@@ -7,6 +7,7 @@ $setup = (string) file_get_contents(OPM_ROOT . '/setup.php');
 check('shared Menu loaded only when no other plugin did', (bool) preg_match("/if \\(!class_exists\\(\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::class, false\\)\\) \\{\\s*require_once __DIR__ \\. '\\/lib\\/pgnsuite\\/Menu\\.php';/", $setup));
 check('shared Menu registered for opmanager', str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\Menu::register('nms');"));
 check('opmanager entry provider hooked', str_contains($setup, "\$PLUGIN_HOOKS[\\GlpiPlugin\\Pgnsuite\\Menu::HOOK]['nms'] = \\GlpiPlugin\\Nms\\Menu::class . '::entry';"));
+check('wrench in Setup > Plugins opens front/config.php', str_contains($setup, "\$PLUGIN_HOOKS['config_page']['nms'] = 'front/config.php';"));
 check('old own sector removed', !str_contains($setup, "['menu_toadd']['nms'] = ['nms'"));
 check('author is Teguh DHAMAR', (bool) preg_match("/'author'\\s*=> 'Teguh DHAMAR',/", $setup) && preg_match("/'author'\\s*=> '[A-Z ]*ICT',/", $setup) === 0);
 

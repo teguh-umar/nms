@@ -93,6 +93,9 @@ function plugin_init_nms()
         require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';
     }
     \GlpiPlugin\Pgnsuite\ConfigTab::register();
+    // The wrench in Setup > Plugins (hub §4). front/config.php sends core-config readers to
+    // the shared settings page on the nms section; NMS admins without it get the standalone page.
+    $PLUGIN_HOOKS['config_page']['nms'] = 'front/config.php';
     $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['nms'] =
         \GlpiPlugin\Nms\SuiteConfig::class . '::section';
 
