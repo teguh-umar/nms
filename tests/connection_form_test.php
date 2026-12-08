@@ -254,6 +254,7 @@ ConnectionForm::$lookups = static fn (int $cid): array => [
 
 // No secret value appears in rendered HTML.
 $html = $form->renderList();
+check('list: the name links to the form, no Edit column', str_contains($html, 'connection.form.php?id=1">') && !str_contains($html, '>Edit</a>') && !str_contains($html, '<th></th>'));
 check('no secret in list HTML', strpos($html, 'key-xyz') === false && strpos($html, 'token-xyz') === false);
 
 $html = $form->renderForm(1);

@@ -3,6 +3,7 @@
 ## Unreleased (nms)
 
 - Setup > Plugins now shows the wrench (configure) icon for NMS Integration, as for the other suite plugins. It opens front/config.php: users with core config read rights land on the shared settings page (Setup > ICT Tools, nms section), and NMS admins without them get the standalone settings page.
+- Connection list: the connection name opens its form, as in the other suite plugins; the separate Edit column is gone.
 
 ## 1.2.1 (nms)
 

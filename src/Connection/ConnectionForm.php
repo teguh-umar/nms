@@ -82,7 +82,6 @@ final class ConnectionForm
             . '<th>' . __s('Last device sync', 'nms') . '</th>'
             . '<th>' . __s('Last alarm sync', 'nms') . '</th>'
             . '<th>' . __s('Status', 'nms') . '</th>'
-            . '<th></th>'
             . '</tr></thead><tbody>';
         $yes = static fn (int $v): string => $v ? __s('Yes') : __s('No');
         foreach ($this->store->all() as $conn) {
@@ -91,7 +90,8 @@ final class ConnectionForm
                 $status .= ' - ' . $conn->last_error;
             }
             $out .= '<tr>'
-                . '<td>' . htmlescape($conn->name) . '</td>'
+                // The name opens the form, as in the other suite plugins: no separate Edit column.
+                . '<td><a href="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . (int) $conn->id)) . '">' . htmlescape($conn->name) . '</a></td>'
                 . '<td>' . htmlescape($conn->brand) . '</td>'
                 . '<td>' . (int) $conn->entities_id . '</td>'
                 . '<td>' . $yes($conn->is_active) . '</td>'
@@ -100,7 +100,6 @@ final class ConnectionForm
                 . '<td>' . htmlescape($conn->last_device_sync !== '' ? $conn->last_device_sync : __('never', 'nms')) . '</td>'
                 . '<td>' . htmlescape($conn->last_alarm_sync !== '' ? $conn->last_alarm_sync : __('never', 'nms')) . '</td>'
                 . '<td>' . htmlescape($status) . '</td>'
-                . '<td><a href="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . (int) $conn->id)) . '">' . __s('Edit') . '</a></td>'
                 . '</tr>';
         }
         $out .= '</tbody></table>';
