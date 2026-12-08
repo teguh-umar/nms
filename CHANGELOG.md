@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (nms)
+## 1.2.2-rc1 (nms)
 
 - Setup > Plugins now shows the wrench (configure) icon for NMS Integration, as for the other suite plugins. It opens front/config.php: users with core config read rights land on the shared settings page (Setup > ICT Tools, nms section), and NMS admins without them get the standalone settings page.
 - Connection list: the connection name opens its form, as in the other suite plugins; the separate Edit column is gone. The Entity column shows the entity name, with "(and children)" when the connection is recursive, instead of the entity id.
