@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 (nms)
+
+- Final release of the layout changes. Same code as 1.2.2-rc2, which passed on staging (GLPI 11.0.13, fake data): upgrade test from 1.2.1 with a page crawl (no broken page, no new PHP error), an HTTP check of the wrench, the connection list links and the entity names, and the 1.2.1 connection form test again. Only the version changes. No database change.
+
 ## 1.2.2-rc2 (nms)
 
 - Connection list: a connection without a name is listed as "No name (id)", so it can still be opened now that the Edit column is gone. Found on staging with 1.2.2-rc1.
