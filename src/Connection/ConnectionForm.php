@@ -93,7 +93,8 @@ final class ConnectionForm
                 // The name opens the form, as in the other suite plugins: no separate Edit column.
                 . '<td><a href="' . htmlescape(\Html::getPrefixedUrl(self::FORM_PATH . '?id=' . (int) $conn->id)) . '">' . htmlescape($conn->name) . '</a></td>'
                 . '<td>' . htmlescape($conn->brand) . '</td>'
-                . '<td>' . (int) $conn->entities_id . '</td>'
+                . '<td>' . htmlescape((string) \Dropdown::getDropdownName('glpi_entities', $conn->entities_id))
+                    . ($conn->is_recursive === 1 ? ' ' . __s('(and children)', 'nms') : '') . '</td>'
                 . '<td>' . $yes($conn->is_active) . '</td>'
                 . '<td>' . $yes($conn->tickets_enabled) . '</td>'
                 . '<td>' . $yes($conn->writeback_enabled) . '</td>'

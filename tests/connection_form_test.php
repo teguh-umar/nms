@@ -14,6 +14,7 @@ class Html
 class Dropdown
 {
     public static function showFromArray($name, $labels, $options = []): void { }
+    public static function getDropdownName($table, $id): string { return $table === 'glpi_entities' ? 'Entity-' . $id : ''; }
 }
 class Entity
 {
@@ -255,6 +256,7 @@ ConnectionForm::$lookups = static fn (int $cid): array => [
 // No secret value appears in rendered HTML.
 $html = $form->renderList();
 check('list: the name links to the form, no Edit column', str_contains($html, 'connection.form.php?id=1">') && !str_contains($html, '>Edit</a>') && !str_contains($html, '<th></th>'));
+check('list: entity shown by name, recursive marked', (bool) preg_match('#<td>Entity-\d+( \(and children\))?</td>#', $html), $html);
 check('no secret in list HTML', strpos($html, 'key-xyz') === false && strpos($html, 'token-xyz') === false);
 
 $html = $form->renderForm(1);
