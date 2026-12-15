@@ -1,0 +1,2 @@
+# Entry points without a GLPI rights check, one per line: "front/x.php : reason".
+front/webhook.php : called by the NMS without a GLPI session; authenticated by the X-NMS-Token header (unknown or inactive token: HTTP 403)
