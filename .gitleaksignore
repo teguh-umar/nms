@@ -1,0 +1,2 @@
+# test constant 'tok-SECRET-123' for the Zabbix driver test; not a real token
+tests/driver_zabbix_test.php:generic-api-key:34
